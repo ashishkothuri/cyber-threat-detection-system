@@ -1,25 +1,23 @@
 # Network Activity Monitor
 
-A Python and Streamlit project for exploring network activity records with two complementary machine-learning techniques:
+A Python and Streamlit project for exploring structured network activity records with two complementary machine-learning methods:
 
-- **Random Forest classification** estimates whether a record resembles the labelled threat examples in the training data.
+- **Random Forest** estimates whether a record resembles labelled threat examples.
 - **Isolation Forest** flags records that differ from the normal training records.
 
-The application is intended for coursework and demonstrations. It is not a production intrusion detection system.
+This is an educational prototype, not a production intrusion detection system.
 
 ## Features
-
 - Streamlit dashboard with sample-data and CSV-upload workflows.
-- Input validation for the three model features: transferred bytes, failed logins and access level.
-- Reproducible train/test split with stratification.
-- Held-out classification metrics: accuracy, F1 score, classification report and confusion matrix.
+- Input validation for transferred bytes, failed login count and access level.
+- Reproducible, stratified train/test split.
+- Held-out classification metrics, report and confusion matrix.
 - Separate anomaly detection result.
-- Human-readable rule-based reasons for common suspicious indicators.
+- Rule-based indicators to help interpret selected record attributes.
 - Single-record check form and CSV export.
-- Optional Scapy packet metadata capture helper, kept separate from the dashboard.
+- Optional Scapy packet metadata capture helper.
 
 ## Repository layout
-
 ```text
 cyber-threat-detection-system/
 ├── app.py
@@ -28,31 +26,32 @@ cyber-threat-detection-system/
 ├── capture.py
 ├── utils.py
 ├── requirements.txt
-├── README.md
-└── .gitignore
+├── requirements-optional.txt
+├── tests/
+├── docs/
+│   ├── ARCHITECTURE.md
+│   ├── DATASET_CARD.md
+│   └── PROJECT_REPORT.md
+└── .github/workflows/tests.yml
 ```
 
 ## Requirements
-
 - Python 3.10 or later
 - pip
-- Scapy is only needed when using the optional packet-capture helper. Live capture may require elevated operating-system permissions.
+- Scapy is optional and only needed for packet capture.
 
 ## Run the dashboard
-
-Clone the repository and create a virtual environment:
-
 ```bash
 git clone https://github.com/ashishkothuri/cyber-threat-detection-system.git
 cd cyber-threat-detection-system
 python -m venv .venv
 ```
 
-Activate it:
+Activate the environment:
 
 **Windows PowerShell**
 ```powershell
-.venv\Scripts\Activate.ps1
+.venv\\Scripts\\Activate.ps1
 ```
 
 **macOS / Linux**
@@ -60,55 +59,59 @@ Activate it:
 source .venv/bin/activate
 ```
 
-Install dependencies and start Streamlit:
-
+Install core dependencies and launch:
 ```bash
 python -m pip install -r requirements.txt
 streamlit run app.py
 ```
+Open the local URL printed by Streamlit, usually http://localhost:8501.
 
-Streamlit prints a local URL in the terminal, usually http://localhost:8501.
-
-## CSV format
-
-The dashboard requires these columns:
-
-| Column | Description |
-|---|---|
-| `bytes` | Number of bytes transferred in the observed activity |
-| `failed_logins` | Number of failed login attempts |
-| `access_level` | `user`, `admin`, `root`, or numeric codes 0, 1, 2 |
-
-The included labelled training file also contains `timestamp`, `source_ip`, `dest_ip` and `label`. The label uses 0 for normal and 1 for threat. Uploaded inference files do not need a label.
-
-## How the models are used
-
-1. The training data is validated and the access-level category is encoded consistently.
-2. The data is split into training and test sets using a fixed random seed and stratification.
-3. A Random Forest classifier is fitted on the training portion and evaluated on the held-out portion.
-4. An Isolation Forest is fitted only on the normal records in the training portion.
-5. For each submitted record, the dashboard displays the classifier result and anomaly result separately.
-
-The included CSV contains only 50 illustrative rows. Metrics from such a small, hand-constructed dataset are not representative of real network traffic and should not be presented as production model performance.
-
-## Optional packet metadata capture
-
-The `capture.py` module can collect a limited number of packet metadata records using Scapy:
-
+## Optional packet capture
+Install the optional dependency set:
 ```bash
+python -m pip install -r requirements-optional.txt
 python capture.py
 ```
+Capture is bounded by packet count and timeout. It may require administrator/root privileges. Use it only on a network you own or are explicitly authorised to monitor. The helper extracts limited metadata; it does not inspect payloads, decrypt traffic or automatically feed captures into the dashboard model.
 
-Run this only on a network you own or are explicitly authorised to monitor. Packet capture may require administrator/root privileges. The helper extracts packet length, transport protocol and source port; it does not inspect payload contents, decrypt traffic or feed captured packets into the dashboard's classifier automatically.
+## CSV input format
+The dashboard requires:
+| Column | Description |
+|---|---|
+| `bytes` | Non-negative transferred byte count |
+| `failed_logins` | Non-negative failed login count |
+| `access_level` | `user`, `admin`, `root`, or numeric 0, 1, 2 |
+
+The included labelled training file also has `timestamp`, `source_ip`, `dest_ip` and `label`. Labels are 0 (normal) and 1 (threat). Uploaded inference files do not need a label.
+
+## How the models work
+1. Validate and encode the three model features.
+2. Split labelled data into training and test sets with stratification and a fixed seed.
+3. Fit a Random Forest on the training partition and evaluate on held-out rows.
+4. Fit an Isolation Forest using only normal rows in the training partition.
+5. Display both outputs independently for each input record.
+
+A classifier prediction and anomaly flag are different signals and may disagree. The rule-based reason field is a transparent threshold aid, not a model explanation or proof of malicious activity.
+
+## Tests
+Run:
+```bash
+python -m pip install -r requirements.txt
+python -m unittest discover -s tests -v
+```
+GitHub Actions runs the unit tests on pushes and pull requests.
+
+## Documentation
+- [Architecture](docs/ARCHITECTURE.md)
+- [Dataset card](docs/DATASET_CARD.md)
+- [Project report](docs/PROJECT_REPORT.md)
 
 ## Limitations
-
-- The sample data is small and illustrative, not a validated operational security dataset.
-- The model uses only bytes, failed login count and access level. It does not inspect packet payloads or full network flows.
-- A classifier prediction and an anomaly flag are different signals and may disagree.
+- The included dataset has only 50 illustrative rows; it is not representative operational traffic.
+- Metrics from this sample must not be presented as production performance.
+- Only three features are used; the app does not analyse full flows or packet payloads.
 - A suspicious result is an indicator for review, not proof of an attack.
-- This project does not block traffic, quarantine hosts or replace a security operations platform.
+- The app does not block traffic, quarantine hosts or replace a security operations platform.
 
 ## Technology
-
-Python, Streamlit, pandas, scikit-learn and Scapy (optional packet capture).
+Python, Streamlit, pandas, scikit-learn and optional Scapy.
